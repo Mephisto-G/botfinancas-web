@@ -1,0 +1,124 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { GoogleGenAI } from 'npm:@google/genai';
+import {
+  AJUDA, montarPrompt, interpretarComando, validar,
+  doMes, textoHistorico, textoTotais,
+} from './logica.js';
+
+const MODELO = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
+const CHAVE = Deno.env.get('GEMINI_API_KEY');
+const ai = CHAVE ? new GoogleGenAI({ apiKey: CHAVE }) : null;
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const responder = (corpo, status = 200) => Response.json(corpo, { status, headers: CORS });
+
+async function transcrever(audio) {
+  const resposta = await ai.models.generateContent({
+    model: MODELO,
+    contents: [
+      { inlineData: { mimeType: audio.tipo, data: audio.dados } },
+      { text: 'Transcreva exatamente o que foi dito neste áudio. Apenas o texto falado.' },
+    ],
+  });
+  return (resposta.text ?? '').trim();
+}
+
+async function interpretar(texto) {
+  if (ai) {
+    try {
+      const dataAtual = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      const resposta = await ai.models.generateContent({
+        model: MODELO,
+        contents: montarPrompt(texto, dataAtual),
+        config: { responseMimeType: 'application/json' },
+      });
+      const pedido = validar(JSON.parse(resposta.text));
+      if (pedido) return pedido;
+    } catch (erro) {
+      console.error('Erro no Gemini:', erro);
+    }
+  }
+  return validar(interpretarComando(texto));
+}
+
+// Se o Supabase devolver erro, interrompe
+function conferir({ data, error }) {
+  if (error) throw error;
+  return data;
+}
+
+async function executar(supabase, pedido) {
+  switch (pedido.acao) {
+    case 'cadastrar': {
+      conferir(await supabase.rpc('cadastrar_compra', {
+        p_produto: pedido.produto,
+        p_valor: pedido.valor,
+        p_parcelas: pedido.parcelas,
+      }));
+      return `✅ ${pedido.produto} (${pedido.parcelas}x) cadastrado!`;
+    }
+    case 'excluir': {
+      const apagadas = conferir(await supabase.rpc('excluir_compra', { p_produto: pedido.produto }));
+      return apagadas > 0
+        ? `✅ "${pedido.produto}" removido (${apagadas} parcela(s)).`
+        : `Não encontrei "${pedido.produto}" no seu histórico.`;
+    }
+    case 'consulta': {
+      let busca = supabase.from('compras')
+        .select('produto, valor_parcela, parcela_atual, total_parcelas, mes')
+        .order('mes').order('id').limit(1000);
+      if (pedido.mes) {
+        const totais = conferir(await supabase.from('totais_por_mes').select('mes'));
+        busca = busca.in('mes', doMes(totais, pedido.mes).map((t) => t.mes));
+      }
+      const compras = conferir(await busca);
+      if (!compras.length) return 'Nenhuma compra encontrada.';
+      const aviso = compras.length === 1000 ? '\n\n(mostrando só as primeiras 1000 parcelas)' : '';
+      return textoHistorico(compras) + aviso;
+    }
+    case 'calcular': {
+      const totais = conferir(await supabase.from('totais_por_mes').select('mes, total').order('mes'));
+      const filtrados = doMes(totais, pedido.mes);
+      return filtrados.length ? textoTotais(filtrados) : 'Nenhum gasto encontrado.';
+    }
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+
+  try {
+    // O cliente usa o token de quem chamou, então as regras de RLS valem aqui também
+    const autorizacao = req.headers.get('Authorization') ?? '';
+    const supabase = createClient(Deno.env.get('SUPABASE_URL'), req.headers.get('apikey') ?? '', {
+      global: { headers: { Authorization: autorizacao } },
+    });
+    const { data: { user } } = await supabase.auth.getUser(autorizacao.replace('Bearer ', ''));
+    if (!user) return responder({ erro: 'Faça login novamente.' }, 401);
+
+    const { texto, audio } = await req.json();
+    let mensagem = String(texto ?? '').trim();
+    let transcricao = null;
+
+    if (audio) {
+      if (!ai) return responder({ resposta: 'Áudio precisa da chave do Gemini configurada.' });
+      if (String(audio.dados).length > 8_000_000) {
+        return responder({ resposta: 'Áudio muito longo. Grave um mais curto.' });
+      }
+      transcricao = mensagem = await transcrever(audio);
+    }
+
+    if (!mensagem || mensagem.length > 1000) return responder({ resposta: AJUDA, transcricao });
+
+    const pedido = await interpretar(mensagem);
+    const resposta = pedido ? await executar(supabase, pedido) : AJUDA;
+    return responder({ resposta, transcricao });
+  } catch (erro) {
+    console.error(erro);
+    return responder({ erro: 'Erro ao processar a mensagem.' }, 500);
+  }
+});

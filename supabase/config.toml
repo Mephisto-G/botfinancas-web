@@ -1,0 +1,4 @@
+[functions.chat]
+entrypoint = "./functions/chat/index.js"
+# o login é conferido dentro da própria função
+verify_jwt = false
