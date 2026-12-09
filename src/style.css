@@ -58,8 +58,10 @@ nav a.active {
     font-weight: 600;
 }
 
-nav .sair {
+nav .engrenagem {
     margin-left: auto;
+    font-size: 2rem;
+    line-height: 1;
 }
 
 h1 {
@@ -458,4 +460,63 @@ h2 {
 
 .aviso {
     color: oklch(85% 0.15 85);
+}
+
+/* ---------- configurações e balanço ---------- */
+.quadros {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8rem;
+    margin-bottom: 1rem;
+}
+
+.quadros div {
+    display: flex;
+    flex-flow: column;
+    gap: 0.4rem;
+    background-color: var(--BG-CHAT-COLOR);
+    border-radius: 1rem;
+    padding: 1rem;
+    min-width: 0;
+    font-size: 1.3rem;
+}
+
+.quadros strong {
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+}
+
+.quadros .negativo {
+    background-color: oklch(40% 0.14 25);
+}
+
+.pagina a {
+    color: var(--TEXT-COLOR);
+}
+
+.pagina > * {
+    flex-shrink: 0;
+}
+
+.balao {
+    padding: 0.8rem 1.2rem;
+    line-height: 1.6;
+}
+
+.formulario {
+    display: flex;
+    flex-flow: column;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.formulario label {
+    display: flex;
+    flex-flow: column;
+    gap: 0.4rem;
+    width: min(30rem, 100%);
+}
+
+.formulario input {
+    color-scheme: dark;
 }

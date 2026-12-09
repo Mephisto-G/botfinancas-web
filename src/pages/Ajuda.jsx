@@ -3,6 +3,7 @@ const NATURAIS = [
   ['Ver as compras', 'Mostre minhas compras de março'],
   ['Somar os gastos', 'Quanto gastei este mês?'],
   ['Excluir', 'Apague a geladeira'],
+  ['Ver o balanço', 'Como está meu balanço esse mês?'],
 ];
 
 const COMANDOS = [
@@ -10,6 +11,7 @@ const COMANDOS = [
   ['Consultar', 'consulta | Mês', 'consulta | 3'],
   ['Somar', 'calcular | Mês', 'calcular | 3'],
   ['Excluir', 'excluir | Produto', 'excluir | Geladeira'],
+  ['Balanço', 'balanço | Mês', 'balanço | 12'],
   ['Conta de alguém', 'conta | Nome', 'conta | Carol'],
   ['Excluir da conta de alguém', 'excluir | Produto | Nome', 'excluir | Celular | Carol'],
 ];
@@ -73,6 +75,7 @@ export default function Ajuda({ onExemplo }) {
           <li>O valor informado é o <strong>total</strong> da compra, não o da parcela.</li>
           <li>A primeira parcela entra no mês atual, mesmo que a compra tenha sido antes.</li>
           <li>O máximo é de 120 parcelas.</li>
+          <li>Para o balanço, cadastre o salário em Configurações (ícone de engrenagem).</li>
           <li>Excluir apaga <strong>todas</strong> as compras com aquele nome e não dá para desfazer.</li>
           <li>Não há edição: para corrigir, exclua e cadastre de novo.</li>
           <li>A conversa some ao recarregar a página, mas as compras ficam salvas.</li>

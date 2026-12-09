@@ -3,6 +3,7 @@ import { GoogleGenAI } from 'npm:@google/genai';
 import {
   AJUDA, montarPrompt, interpretarComando, validar,
   doMes, textoHistorico, textoTotais, textoContas, PROMPT_IMAGEM, validarLeitura,
+  salarioDoMes, aReceber, textoBalanco,
 } from './logica.js';
 
 const MODELO = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
@@ -100,6 +101,20 @@ async function executar(supabase, pedido) {
       }
       const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
       return contas.length ? textoContas(contas, `${hoje.slice(0, 7)}-01`) : 'Nenhuma conta encontrada.';
+    }
+    case 'balanco': {
+      const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+      const ano = pedido.ano ?? Number(hoje.slice(0, 4));
+      const numero = pedido.mes ?? Number(hoje.slice(5, 7));
+      const mes = `${ano}-${String(numero).padStart(2, '0')}-01`;
+
+      const salarios = conferir(await supabase.from('salarios').select('mes, valor'));
+      const salario = salarioDoMes(salarios, mes);
+      if (!salario) return 'Cadastre seu salário em Configurações (ícone de engrenagem) para ver o balanço.';
+
+      const totais = conferir(await supabase.from('totais_por_mes').select('total').eq('mes', mes));
+      const contas = conferir(await supabase.from('contas').select('pessoa, mes, total, pago'));
+      return textoBalanco(mes, salario, Number(totais[0]?.total ?? 0), aReceber(contas, mes));
     }
     case 'calcular': {
       const totais = conferir(await supabase.from('totais_por_mes').select('mes, total').order('mes'));

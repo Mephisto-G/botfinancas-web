@@ -5,7 +5,7 @@ import AnexoImagem from '../components/AnexoImagem';
 import Revisao from '../components/Revisao';
 import { enviarAoBot, blobParaBase64, prepararImagem } from '../lib/bot';
 
-export default function Chat({ mensagens, setMensagens, texto, setTexto }) {
+export default function Chat({ mensagens, setMensagens, texto, setTexto, nome }) {
   const [enviando, setEnviando] = useState(false);
   const fim = useRef(null);
 
@@ -91,7 +91,7 @@ export default function Chat({ mensagens, setMensagens, texto, setTexto }) {
       )}
 
       <div className="input-area">
-        {!ativa && <h1>Como posso ajudar?</h1>}
+        {!ativa && <h1>Como posso ajudar{nome ? `, ${nome}` : ''}?</h1>}
         <form className="input-wrapper" onSubmit={enviarTexto}>
           <input
             type="text"
