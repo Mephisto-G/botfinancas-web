@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { reais, nomeDoMes } from '../../supabase/functions/chat/logica.js';
+import { reais, nomeDoMes, paraNumero } from '../../supabase/functions/chat/logica.js';
 
 const mesDeHoje = () =>
   new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7);
@@ -11,6 +11,8 @@ export default function Configuracoes({ nome, onNome }) {
   const [mes, setMes] = useState(mesDeHoje);
   const [salarios, setSalarios] = useState([]);
   const [aviso, setAviso] = useState('');
+  const numero = paraNumero(valor);
+  const valorOk = numero > 0 && numero < 1e10;
 
   // o nome pode chegar depois que a página abriu
   useEffect(() => setNovoNome(nome), [nome]);
@@ -34,9 +36,10 @@ export default function Configuracoes({ nome, onNome }) {
 
   async function salvarSalario(e) {
     e.preventDefault();
+    if (!valorOk) return setAviso('Digite um valor válido, como 3.700,00.');
     // mesmo mês = substitui o valor
     const { error } = await supabase.from('salarios')
-      .upsert({ mes: `${mes}-01`, valor: Number(valor) }, { onConflict: 'usuario_id,mes' });
+      .upsert({ mes: `${mes}-01`, valor: numero }, { onConflict: 'usuario_id,mes' });
     if (error) return setAviso('Não foi possível salvar o salário.');
     setValor('');
     setAviso('Salário salvo.');
@@ -67,8 +70,9 @@ export default function Configuracoes({ nome, onNome }) {
       <form className="formulario" onSubmit={salvarSalario}>
         <label>
           Salário líquido mensal (R$)
-          <input type="number" step="0.01" min="0.01" max="9999999999" required
+          <input type="text" inputMode="decimal" required placeholder="3.700,00"
             value={valor} onChange={(e) => setValor(e.target.value)} />
+          {valorOk && <small>Será salvo como {reais(numero)}</small>}
         </label>
         <label>
           Vale a partir de

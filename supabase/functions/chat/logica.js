@@ -43,8 +43,9 @@ Mensagem do usuário: ${JSON.stringify(texto)}
 `;
 }
 
-// "1.200,50", "1200,50" e "1200.50" viram 1200.5
-function paraNumero(texto) {
+// "1.200,50", "1200,50" e "1200.50" viram 1200.5; "3.700" vira 3700
+export function paraNumero(texto) {
+  if (typeof texto === 'number') return texto;
   let limpo = String(texto ?? '').replace(/R\$|\s/g, '');
   if (limpo.includes(',')) limpo = limpo.replace(/\./g, '').replace(',', '.');
   else if (/^\d{1,3}(\.\d{3})+$/.test(limpo)) limpo = limpo.replace(/\./g, '');

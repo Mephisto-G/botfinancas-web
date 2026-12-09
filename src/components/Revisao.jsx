@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { itemValido, situacoes, contaDoValor } from '../lib/lancamentos';
-import { reais, nomeDoMes } from '../../supabase/functions/chat/logica.js';
+import { reais, nomeDoMes, paraNumero } from '../../supabase/functions/chat/logica.js';
 
 const MEU = 'Meu';
+const comVirgula = (v) => (v ? v.toFixed(2).replace('.', ',') : '');
 const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
 // Mostra o que foi lido, pergunta o nome no final e só salva ao confirmar
@@ -75,7 +76,7 @@ function nomeFinal(nome, contas) {
 function Lista({ leitura, onEstado }) {
   const contas = useContas();
   const [itens, setItens] = useState(() =>
-    leitura.itens.map((i) => ({ ...i, marcado: true, escolha: 'ignorar' })));
+    leitura.itens.map((i) => ({ ...i, valor: comVirgula(i.valor), marcado: true, escolha: 'ignorar' })));
   const [mes, setMes] = useState(() => hoje().slice(0, 7));
   const [nome, setNome] = useState('');
   const [existentes, setExistentes] = useState(null);
@@ -103,7 +104,7 @@ function Lista({ leitura, onEstado }) {
     item.marcado && status[n] !== 'lancado' && !(status[n] === 'diferente' && item.escolha === 'ignorar'));
 
   const marcados = itens.filter((i) => i.marcado);
-  const soma = marcados.reduce((s, i) => s + Math.round(Number(i.valor) * 100), 0) / 100;
+  const soma = marcados.reduce((s, i) => s + (Math.round(paraNumero(i.valor) * 100) || 0), 0) / 100;
   const confere = leitura.total === null || Math.abs(soma - leitura.total) < 0.005;
   const podeSalvar = nome.trim() && existentes && enviaveis.length > 0 &&
     enviaveis.every(itemValido) && !salvando;
@@ -119,7 +120,7 @@ function Lista({ leitura, onEstado }) {
       p_mes: `${mes}-01`,
       p_itens: enviaveis.map((i) => ({
         produto: i.produto,
-        valor: Number(i.valor),
+        valor: paraNumero(i.valor),
         atual: Number(i.atual),
         total: Number(i.total),
         corrigir: status[itens.indexOf(i)] === 'diferente' && i.escolha === 'corrigir',
@@ -150,7 +151,7 @@ function Lista({ leitura, onEstado }) {
             onChange={(e) => mudar(n, 'marcado', e.target.checked)} />
           <input type="text" value={item.produto} maxLength={100} aria-label="Produto"
             onChange={(e) => mudar(n, 'produto', e.target.value)} />
-          <input type="number" step="0.01" min="0.01" value={item.valor} aria-label="Valor da parcela"
+          <input type="text" inputMode="decimal" value={item.valor} aria-label="Valor da parcela"
             onChange={(e) => mudar(n, 'valor', e.target.value)} />
           <div className="detalhes">
             Parcela
@@ -194,7 +195,8 @@ function Lista({ leitura, onEstado }) {
 function Pagamento({ leitura, onEstado }) {
   const contas = useContas();
   const [data, setData] = useState(() => leitura.data ?? hoje());
-  const [valor, setValor] = useState(leitura.valor);
+  const [digitado, setValor] = useState(() => comVirgula(leitura.valor));
+  const valor = paraNumero(digitado) || 0;
   const [nome, setNome] = useState('');
   const [mesEscolhido, setMes] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -208,7 +210,7 @@ function Pagamento({ leitura, onEstado }) {
   const conta = daPessoa.find((c) => c.mes === `${mes}-01`);
   const falta = conta ? (Math.round(conta.total * 100) - Math.round(conta.pago * 100) - Math.round(valor * 100)) / 100 : null;
   const podeSalvar = nome.trim() && nome.trim().toLowerCase() !== MEU.toLowerCase() &&
-    Number(valor) > 0 && data && !salvando;
+    valor > 0 && data && !salvando;
 
   async function confirmar() {
     setSalvando(true);
@@ -216,7 +218,7 @@ function Pagamento({ leitura, onEstado }) {
     const pessoa = nomeFinal(nome, contas);
     const lote = crypto.randomUUID();
     const { error } = await supabase.from('pagamentos').insert({
-      pessoa, lote, valor: Number(valor), pago_em: data, mes: `${mes}-01`, transacao: leitura.transacao,
+      pessoa, lote, valor, pago_em: data, mes: `${mes}-01`, transacao: leitura.transacao,
     });
     if (error) {
       console.error(error);
@@ -232,7 +234,7 @@ function Pagamento({ leitura, onEstado }) {
     <div className="revisao">
       <strong>Comprovante de pagamento recebido</strong>
       <span>De: {leitura.pagador ?? 'não identificado'}<br />Para: {leitura.recebedor ?? 'não identificado'}</span>
-      <label>Valor <input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} /></label>
+      <label>Valor <input type="text" inputMode="decimal" value={digitado} onChange={(e) => setValor(e.target.value)} /></label>
       <label>Pago em <input type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>
 
       <EscolherNome valor={nome} onMudar={(n) => { setNome(n); setMes(''); }}

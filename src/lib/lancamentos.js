@@ -1,7 +1,8 @@
 // Regras da revisão, sem rede (fáceis de testar)
+import { paraNumero } from '../../supabase/functions/chat/logica.js';
 
 const igual = (a, b) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
-const centavos = (v) => Math.round(Number(v) * 100);
+const centavos = (v) => Math.round(paraNumero(v) * 100);
 
 export const itemValido = (i) =>
   i.produto.trim() !== '' && centavos(i.valor) > 0 &&
