@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import InstalarApp from './components/InstalarApp';
+import Ajuda from './pages/Ajuda';
 import Chat from './pages/Chat';
 import Graficos from './pages/Graficos';
 import Login from './pages/Login';
@@ -25,17 +26,29 @@ export default function App() {
 function Logado() {
   // fica aqui em cima para a conversa não sumir ao abrir os gráficos
   const [mensagens, setMensagens] = useState([]);
+  const [texto, setTexto] = useState('');
+  const navegar = useNavigate();
+
+  // vindo da Ajuda: abre o chat com o exemplo preenchido, sem enviar
+  function usarExemplo(exemplo) {
+    setTexto(exemplo);
+    navegar('/');
+  }
 
   return (
     <>
       <nav>
         <NavLink to="/">Chat</NavLink>
         <NavLink to="/graficos">Gráficos</NavLink>
+        <NavLink to="/ajuda">Ajuda</NavLink>
         <InstalarApp />
         <button type="button" className="sair" onClick={() => supabase.auth.signOut()}>Sair</button>
       </nav>
       <Routes>
-        <Route path="/" element={<Chat mensagens={mensagens} setMensagens={setMensagens} />} />
+        <Route path="/" element={
+          <Chat mensagens={mensagens} setMensagens={setMensagens} texto={texto} setTexto={setTexto} />
+        } />
+        <Route path="/ajuda" element={<Ajuda onExemplo={usarExemplo} />} />
         <Route path="/graficos" element={<Graficos />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

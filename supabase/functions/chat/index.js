@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { GoogleGenAI } from 'npm:@google/genai';
 import {
   AJUDA, montarPrompt, interpretarComando, validar,
-  doMes, textoHistorico, textoTotais,
+  doMes, textoHistorico, textoTotais, textoContas, PROMPT_IMAGEM, validarLeitura,
 } from './logica.js';
 
 const MODELO = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
@@ -25,6 +25,15 @@ async function transcrever(audio) {
     ],
   });
   return (resposta.text ?? '').trim();
+}
+
+async function lerImagem(imagem) {
+  const resposta = await ai.models.generateContent({
+    model: MODELO,
+    contents: [{ inlineData: { mimeType: imagem.tipo, data: imagem.dados } }, { text: PROMPT_IMAGEM }],
+    config: { responseMimeType: 'application/json' },
+  });
+  return validarLeitura(JSON.parse(resposta.text));
 }
 
 async function interpretar(texto) {
@@ -62,7 +71,10 @@ async function executar(supabase, pedido) {
       return `✅ ${pedido.produto} (${pedido.parcelas}x) cadastrado!`;
     }
     case 'excluir': {
-      const apagadas = conferir(await supabase.rpc('excluir_compra', { p_produto: pedido.produto }));
+      const apagadas = conferir(await supabase.rpc('excluir_compra', {
+        p_produto: pedido.produto,
+        p_pessoa: pedido.pessoa,
+      }));
       return apagadas > 0
         ? `✅ "${pedido.produto}" removido (${apagadas} parcela(s)).`
         : `Não encontrei "${pedido.produto}" no seu histórico.`;
@@ -70,6 +82,7 @@ async function executar(supabase, pedido) {
     case 'consulta': {
       let busca = supabase.from('compras')
         .select('produto, valor_parcela, parcela_atual, total_parcelas, mes')
+        .is('pessoa', null)
         .order('mes').order('id').limit(1000);
       if (pedido.mes) {
         const totais = conferir(await supabase.from('totais_por_mes').select('mes'));
@@ -79,6 +92,14 @@ async function executar(supabase, pedido) {
       if (!compras.length) return 'Nenhuma compra encontrada.';
       const aviso = compras.length === 1000 ? '\n\n(mostrando só as primeiras 1000 parcelas)' : '';
       return textoHistorico(compras) + aviso;
+    }
+    case 'conta': {
+      let contas = conferir(await supabase.from('contas').select('pessoa, mes, total, pago'));
+      if (pedido.pessoa) {
+        contas = contas.filter((c) => c.pessoa.toLowerCase() === pedido.pessoa.toLowerCase());
+      }
+      const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+      return contas.length ? textoContas(contas, `${hoje.slice(0, 7)}-01`) : 'Nenhuma conta encontrada.';
     }
     case 'calcular': {
       const totais = conferir(await supabase.from('totais_por_mes').select('mes, total').order('mes'));
@@ -100,7 +121,20 @@ Deno.serve(async (req) => {
     const { data: { user } } = await supabase.auth.getUser(autorizacao.replace('Bearer ', ''));
     if (!user) return responder({ erro: 'Faça login novamente.' }, 401);
 
-    const { texto, audio } = await req.json();
+    const { texto, audio, imagem } = await req.json();
+
+    if (imagem) {
+      if (!ai) return responder({ resposta: 'Imagem precisa da chave do Gemini configurada.' });
+      const tipoOk = ['image/jpeg', 'image/png', 'image/webp'].includes(imagem.tipo);
+      if (!tipoOk || String(imagem.dados).length > 6_000_000) {
+        return responder({ resposta: 'Envie uma imagem JPG, PNG ou WebP menor.' });
+      }
+      const leitura = await lerImagem(imagem);
+      return responder(leitura
+        ? { leitura }
+        : { resposta: 'Não reconheci uma lista de compras nem um comprovante nessa imagem.' });
+    }
+
     let mensagem = String(texto ?? '').trim();
     let transcricao = null;
 

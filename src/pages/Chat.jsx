@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import MicButton from '../components/MicButton';
-import { enviarAoBot, blobParaBase64 } from '../lib/bot';
+import AnexoImagem from '../components/AnexoImagem';
+import Revisao from '../components/Revisao';
+import { enviarAoBot, blobParaBase64, prepararImagem } from '../lib/bot';
 
-export default function Chat({ mensagens, setMensagens }) {
-  const [texto, setTexto] = useState('');
+export default function Chat({ mensagens, setMensagens, texto, setTexto }) {
   const [enviando, setEnviando] = useState(false);
   const fim = useRef(null);
 
@@ -17,9 +19,9 @@ export default function Chat({ mensagens, setMensagens }) {
   async function enviar(montarCorpo) {
     setEnviando(true);
     try {
-      const { resposta, transcricao } = await enviarAoBot(await montarCorpo());
+      const { resposta, transcricao, leitura } = await enviarAoBot(await montarCorpo());
       if (transcricao) adicionar({ autor: 'bot', texto: `Ouvi: "${transcricao}"` });
-      adicionar({ autor: 'bot', texto: resposta });
+      adicionar(leitura ? { autor: 'bot', leitura } : { autor: 'bot', texto: resposta });
     } catch (erro) {
       console.error(erro);
       adicionar({ autor: 'bot', texto: '❌ Não consegui processar. Tente novamente.' });
@@ -42,6 +44,14 @@ export default function Chat({ mensagens, setMensagens }) {
     enviar(async () => ({ audio: { tipo: blob.type === 'audio/mp4' ? 'audio/m4a' : blob.type, dados: await blobParaBase64(blob) } }));
   }
 
+  function enviarImagem(arquivo) {
+    adicionar({ autor: 'eu', imagem: URL.createObjectURL(arquivo) });
+    enviar(async () => ({ imagem: await prepararImagem(arquivo) }));
+  }
+
+  const atualizar = (id, mudanca) =>
+    setMensagens((atuais) => atuais.map((m) => (m.id === id ? { ...m, ...mudanca } : m)));
+
   const ativa = mensagens.length > 0;
 
   return (
@@ -50,7 +60,15 @@ export default function Chat({ mensagens, setMensagens }) {
         <div className="msg-area" aria-live="polite">
           {mensagens.map((m) => (
             <div key={m.id} className={`msg ${m.autor}`}>
-              {m.audio ? <audio src={m.audio} controls /> : m.texto}
+              {m.leitura ? (
+                <Revisao leitura={m.leitura} estado={m.estado} onEstado={(estado) => atualizar(m.id, { estado })} />
+              ) : m.imagem ? (
+                <img src={m.imagem} alt="Imagem enviada" />
+              ) : m.audio ? (
+                <audio src={m.audio} controls />
+              ) : (
+                m.texto
+              )}
             </div>
           ))}
           {enviando && <div className="msg bot">Pensando...</div>}
@@ -68,8 +86,10 @@ export default function Chat({ mensagens, setMensagens }) {
             placeholder="Digite uma mensagem..."
             aria-label="Mensagem"
           />
+          <AnexoImagem onEscolhida={enviarImagem} desativado={enviando} />
           <MicButton onGravado={enviarAudio} desativado={enviando} />
         </form>
+        {!ativa && <Link to="/ajuda" className="atalho-ajuda">O que posso pedir?</Link>}
       </div>
     </main>
   );
