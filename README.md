@@ -1,36 +1,71 @@
 # BotFinanças Web
 
-React (Vite) + Supabase (Auth, Postgres, Edge Function) + Gemini.
+Um assistente de finanças pessoais que você usa conversando. Escreva, fale ou envie a foto de uma planilha, e o app registra seus gastos, acompanha as parcelas e mostra o balanço do mês em relação ao seu salário.
 
-## 1. Supabase
-1. Crie um projeto em supabase.com.
-2. No terminal, dentro desta pasta:
+É a versão web do [BotFinancas](https://github.com/Mephisto-G/BotFinancas), que funcionava pelo WhatsApp.
+
+## O que ele faz
+
+- **Chat com IA:** escreva "comprei uma geladeira de 1200 em 10x" e as parcelas são lançadas mês a mês.
+- **Voz:** grave um áudio em vez de digitar.
+- **Imagens:** envie ou cole (Ctrl+V) uma planilha de gastos ou um comprovante Pix. Você confere o que foi lido, escolhe o nome e confirma antes de salvar.
+- **Gráfico de colunas por ano**, com a linha do seu salário e destaque em vermelho nos meses em que o gasto passa dele.
+- **Balanço:** pergunte "como está meu balanço esse mês?" e compare gastos e salário. Quando o salário muda, os meses anteriores continuam com o valor antigo.
+- **Contas de outras pessoas:** registre o que alguém te deve, acompanhe pagamentos e veja o total a receber, sem misturar com os seus gastos.
+- **Instalável:** funciona como aplicativo no computador e no celular (PWA).
+
+## Comandos rápidos
+
+Funcionam mesmo se a IA estiver indisponível:
+
+| Para | Formato |
+|---|---|
+| Cadastrar | `Produto \| Valor \| Parcelas` |
+| Consultar | `consulta \| Mês` |
+| Somar | `calcular \| Mês` |
+| Balanço | `balanço \| Mês` |
+| Excluir | `excluir \| Produto` |
+| Itens de alguém | `conta \| Nome \| Mês` |
+| Quem está devendo | `conta \| Mês` |
+
+O mês vai de 1 a 12. A aba **Ajuda** do app traz exemplos.
+
+## Tecnologias
+
+React (Vite), Supabase (login, Postgres com RLS e Edge Functions), ApexCharts e Gemini.
+
+## Como rodar
+
+Você precisa de Node.js, uma conta no [Supabase](https://supabase.com) e uma chave da [API do Gemini](https://aistudio.google.com).
+
+1. Instale as dependências:
+
+       npm install
+
+2. Copie `.env.example` para `.env` e preencha a URL e a chave *publishable* do seu projeto Supabase.
+3. Publique o banco e a função:
 
        npx supabase login
        npx supabase link --project-ref SEU_PROJECT_REF
-       npx supabase db push
+       npx supabase db push --remote
        npx supabase secrets set GEMINI_API_KEY=sua_chave
        npx supabase functions deploy chat
 
-Sem a chave do Gemini, o chat aceita só os comandos com `|` (e não aceita áudio).
-Para trocar o modelo: `npx supabase secrets set GEMINI_MODEL=nome-do-modelo`.
+4. Inicie:
 
-## 2. React
-1. Copie `.env.example` para `.env` e preencha com a URL e a chave *publishable* do projeto.
-2. Rode:
-
-       npm install
        npm run dev
 
-Nunca coloque a chave do Gemini nem a chave *secret* do Supabase no `.env` do React.
+Para publicar o site, a Vercel funciona bem; adicione as duas variáveis do `.env` nela.
 
-## O que mudou em relação ao bot do WhatsApp
-- Usuário vem do login (antes era o número de telefone).
-- SQLite virou Postgres, com RLS: cada um só vê os próprios gastos.
-- Áudio vai direto para o Gemini, sem FFmpeg.
-- Parcelas fecham exatamente o valor total e não pulam mês em compras feitas no dia 31.
-- Consultar um mês separa os anos (antes somava dezembro de anos diferentes).
+## Segurança e privacidade
 
-## Falta
-- Gráfico com ApexCharts em `src/pages/Graficos.jsx`.
-- Ao publicar, configurar o servidor para devolver `index.html` em qualquer rota.
+- Cada usuário só acessa os próprios dados (Row Level Security).
+- A chave do Gemini fica no servidor, nunca no navegador. Não coloque chaves secretas no `.env`.
+- Mensagens, áudios e imagens são enviados ao Gemini para serem interpretados. Evite enviar dados sensíveis, como CPF.
+- Se o site for público, desative o cadastro aberto no Supabase para que outras pessoas não usem a sua cota.
+
+## Limitações
+
+- O histórico da conversa não é guardado; os lançamentos, sim.
+- Não há edição de compras: exclua e cadastre de novo.
+- Não há "esqueci minha senha".
