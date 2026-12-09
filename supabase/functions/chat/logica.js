@@ -30,8 +30,10 @@ Interprete a mensagem do usuário e retorne somente JSON válido.
 4. Se quiser somar os gastos:
 { "acao": "calcular", "mes": number | null }
 
-5. Se perguntar quanto alguém deve, ou quem está devendo:
-{ "acao": "conta", "pessoa": string | null }
+5. Se perguntar quanto alguém deve, quem está devendo, ou pedir para ver as compras de outra pessoa
+(ex.: "me mostre a Carol", "me mostre mãe no próximo mês", "quem me deve em janeiro?"):
+{ "acao": "conta", "pessoa": string | null, "mes": number | null, "ano": number | null }
+Preencha "mes" quando a pessoa citar um mês ou "próximo mês". Preencha "ano" só se ela disser o ano.
 
 6. Se perguntar pelo balanço, quanto sobra ou como está em relação ao salário:
 { "acao": "balanco", "mes": number | null, "ano": number | null }
@@ -59,7 +61,12 @@ export function interpretarComando(texto) {
   const mes = partes[1] ? Number(partes[1]) : null;
 
   if (['excluir', 'remover'].includes(comando)) return { acao: 'excluir', produto: partes[1], pessoa: partes[2] };
-  if (['conta', 'contas'].includes(comando)) return { acao: 'conta', pessoa: partes[1] };
+  if (['conta', 'contas'].includes(comando)) {
+    // "conta | Nome | Mês" ou "conta | Mês"
+    const soMes = /^\d{1,2}$/.test(partes[1] ?? '');
+    const numero = soMes ? partes[1] : partes[2];
+    return { acao: 'conta', pessoa: soMes ? null : partes[1], mes: numero ? Number(numero) : null };
+  }
   if (['consulta', 'histórico', 'historico'].includes(comando)) return { acao: 'consulta', mes };
   if (['calcular', 'calcule'].includes(comando)) return { acao: 'calcular', mes };
   if (['balanço', 'balanco', 'saldo'].includes(comando)) return { acao: 'balanco', mes };
@@ -90,13 +97,12 @@ export function validar(pedido) {
   }
   const pessoa = typeof pedido.pessoa === 'string' && pedido.pessoa.trim() ? pedido.pessoa.trim() : null;
   if (acao === 'excluir') return produto ? { acao, produto, pessoa } : null;
-  if (acao === 'conta') return { acao, pessoa };
-  if (acao === 'balanco') {
+  if (acao === 'balanco' || acao === 'conta') {
     const mes = pedido.mes == null ? null : Number(pedido.mes);
     const ano = pedido.ano == null ? null : Number(pedido.ano);
     if (mes !== null && !(Number.isInteger(mes) && mes >= 1 && mes <= 12)) return null;
     if (ano !== null && !(Number.isInteger(ano) && ano >= 2000 && ano <= 2100)) return null;
-    return { acao, mes, ano };
+    return acao === 'conta' ? { acao, pessoa, mes, ano } : { acao, mes, ano };
   }
   if (acao === 'consulta' || acao === 'calcular') {
     if (pedido.mes == null) return { acao, mes: null };
@@ -237,4 +243,61 @@ export function textoBalanco(mes, salario, gastos, receber) {
     (sobra >= 0 ? `Sobra: ${reais(sobra)}` : `⚠️ Passou do salário em ${reais(-sobra)}`);
   if (receber > 0) texto += `\n\nA receber de outras pessoas (fora do balanço): ${reais(receber)}`;
   return texto;
+}
+
+// "mae" encontra "Mãe"
+export const semAcento = (t) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
+
+// Sem o ano, prefere o próximo mês com esse número; se não houver, o mais recente
+export function escolherMes(contas, numero, ano, mesAtual) {
+  const final = `-${String(numero).padStart(2, '0')}-01`;
+  if (ano) return `${ano}${final}`;
+  const meses = contas.map((c) => c.mes).filter((m) => m.endsWith(final)).sort();
+  return meses.find((m) => m >= mesAtual) ?? meses.at(-1) ?? null;
+}
+
+// Primeiro mês com valor em aberto (sem nada em aberto, o último lançado)
+export function mesEmAberto(contas) {
+  const ordenadas = [...contas].sort((a, b) => a.mes.localeCompare(b.mes));
+  const aberta = ordenadas.find((c) => Math.round(c.total * 100) > Math.round(c.pago * 100));
+  return (aberta ?? ordenadas.at(-1)).mes;
+}
+
+export function textoContaDoMes(nome, mes, itens, contas) {
+  const conta = contas.find((c) => c.mes === mes);
+  const total = Math.round((conta?.total ?? 0) * 100);
+  const pago = Math.round((conta?.pago ?? 0) * 100);
+  let texto = `${nome} em ${nomeDoMes(mes)}\n`;
+  texto += itens.length
+    ? itens.map((i) => `• ${i.produto}: ${reais(i.valor_parcela)} (${i.parcela_atual}/${i.total_parcelas})`).join('\n')
+    : '• Nenhum item neste mês';
+  texto += `\n\nTotal: ${reais(total / 100)}`;
+  if (pago) {
+    texto += `\nPago: ${reais(pago / 100)}`;
+    texto += total > pago ? `\nFalta: ${reais((total - pago) / 100)}` : '\n✅ Quitado';
+  }
+
+  const resto = (filtro) => contas.filter(filtro)
+    .reduce((s, c) => s + Math.max(Math.round(c.total * 100) - Math.round(c.pago * 100), 0), 0);
+  const antes = resto((c) => c.mes < mes);
+  const depois = resto((c) => c.mes > mes);
+  if (antes) texto += `\n\nEm aberto de meses anteriores: ${reais(antes / 100)}`;
+  if (depois) {
+    const ultimo = contas.map((c) => c.mes).sort().at(-1);
+    texto += `\n\nDepois deste mês: ${reais(depois / 100)} (até ${nomeDoMes(ultimo)})`;
+  }
+  return texto;
+}
+
+// "Quem me deve em janeiro?"
+export function textoDevedores(contas, mes) {
+  const linhas = contas
+    .filter((c) => c.mes === mes)
+    .map((c) => ({ nome: c.pessoa, falta: Math.round(c.total * 100) - Math.round(c.pago * 100) }))
+    .filter((c) => c.falta > 0);
+  if (!linhas.length) return `Ninguém está devendo em ${nomeDoMes(mes)}.`;
+  const soma = linhas.reduce((s, c) => s + c.falta, 0);
+  return `Em ${nomeDoMes(mes)}\n` +
+    linhas.map((c) => `• ${c.nome}: ${reais(c.falta / 100)}`).join('\n') +
+    `\n\nTotal: ${reais(soma / 100)}`;
 }

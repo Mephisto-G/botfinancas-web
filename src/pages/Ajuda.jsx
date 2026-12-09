@@ -12,7 +12,8 @@ const COMANDOS = [
   ['Somar', 'calcular | Mês', 'calcular | 3'],
   ['Excluir', 'excluir | Produto', 'excluir | Geladeira'],
   ['Balanço', 'balanço | Mês', 'balanço | 12'],
-  ['Conta de alguém', 'conta | Nome', 'conta | Carol'],
+  ['Itens de alguém', 'conta | Nome | Mês', 'conta | Carol | 1'],
+  ['Quem está devendo', 'conta | Mês', 'conta | 1'],
   ['Excluir da conta de alguém', 'excluir | Produto | Nome', 'excluir | Celular | Carol'],
 ];
 

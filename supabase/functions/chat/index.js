@@ -4,6 +4,7 @@ import {
   AJUDA, montarPrompt, interpretarComando, validar,
   doMes, textoHistorico, textoTotais, textoContas, PROMPT_IMAGEM, validarLeitura,
   salarioDoMes, aReceber, textoBalanco,
+  semAcento, escolherMes, mesEmAberto, textoContaDoMes, textoDevedores,
 } from './logica.js';
 
 const MODELO = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
@@ -61,6 +62,17 @@ function conferir({ data, error }) {
   return data;
 }
 
+function juntarPorMes(contas) {
+  const meses = new Map();
+  for (const c of contas) {
+    const m = meses.get(c.mes) ?? { mes: c.mes, total: 0, pago: 0 };
+    m.total += Number(c.total);
+    m.pago += Number(c.pago);
+    meses.set(c.mes, m);
+  }
+  return [...meses.values()];
+}
+
 async function executar(supabase, pedido) {
   switch (pedido.acao) {
     case 'cadastrar': {
@@ -97,10 +109,30 @@ async function executar(supabase, pedido) {
     case 'conta': {
       let contas = conferir(await supabase.from('contas').select('pessoa, mes, total, pago'));
       if (pedido.pessoa) {
-        contas = contas.filter((c) => c.pessoa.toLowerCase() === pedido.pessoa.toLowerCase());
+        contas = contas.filter((c) => semAcento(c.pessoa) === semAcento(pedido.pessoa));
       }
+      if (!contas.length) return 'Nenhuma conta encontrada.';
+
       const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-      return contas.length ? textoContas(contas, `${hoje.slice(0, 7)}-01`) : 'Nenhuma conta encontrada.';
+      const mesAtual = `${hoje.slice(0, 7)}-01`;
+      let mes = null;
+      if (pedido.mes) {
+        mes = escolherMes(contas, pedido.mes, pedido.ano, mesAtual);
+        if (!mes) return 'Não há nada lançado nesse mês.';
+      }
+
+      // sem nome: resumo de todos
+      if (!pedido.pessoa) return mes ? textoDevedores(contas, mes) : textoContas(contas, mesAtual);
+
+      // com nome: os itens do mês pedido (ou do primeiro em aberto)
+      mes ??= mesEmAberto(contas);
+      const nome = contas[0].pessoa;
+      const nomes = [...new Set(contas.map((c) => c.pessoa))];
+      contas = juntarPorMes(contas);
+      const itens = conferir(await supabase.from('compras')
+        .select('produto, valor_parcela, parcela_atual, total_parcelas')
+        .in('pessoa', nomes).eq('mes', mes).order('id'));
+      return textoContaDoMes(nome, mes, itens, contas);
     }
     case 'balanco': {
       const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
