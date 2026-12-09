@@ -49,6 +49,20 @@ export default function Chat({ mensagens, setMensagens, texto, setTexto }) {
     enviar(async () => ({ imagem: await prepararImagem(arquivo) }));
   }
 
+  // Ctrl+V: envia a imagem copiada, mesmo sem o campo estar selecionado
+  useEffect(() => {
+    function colar(e) {
+      // se houver texto copiado, deixa colar normalmente
+      if (e.clipboardData.getData('text/plain')) return;
+      const arquivo = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'));
+      if (!arquivo) return;
+      e.preventDefault();
+      if (!enviando) enviarImagem(arquivo);
+    }
+    document.addEventListener('paste', colar);
+    return () => document.removeEventListener('paste', colar);
+  });
+
   const atualizar = (id, mudanca) =>
     setMensagens((atuais) => atuais.map((m) => (m.id === id ? { ...m, ...mudanca } : m)));
 

@@ -45,6 +45,7 @@ export default function Ajuda({ onExemplo }) {
 
       <section>
         <h2>Envie uma imagem</h2>
+        <p>Use o botão de anexo ou copie a imagem e cole no chat com Ctrl+V.</p>
         <ul className="dicas">
           <li><strong>Planilha ou lista:</strong> todos os itens são lidos. Confira, escolha o mês e o nome e confirme.</li>
           <li><strong>Comprovante:</strong> é registrado como pagamento que você recebeu, sem criar compra.</li>
