@@ -212,6 +212,10 @@ Deno.serve(async (req) => {
     return responder({ resposta, transcricao });
   } catch (erro) {
     console.error(erro);
+    // 54000 = conta de teste passou do teto de registros
+    if (erro?.code === '54000') {
+      return responder({ resposta: 'Esta conta de teste atingiu o limite de registros. Exclua alguns para continuar.' });
+    }
     return responder({ erro: 'Erro ao processar a mensagem.' }, 500);
   }
 });

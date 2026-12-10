@@ -4,6 +4,7 @@ import { itemValido, situacoes, contaDoValor } from '../lib/lancamentos';
 import { reais, nomeDoMes, paraNumero } from '../../supabase/functions/chat/logica.js';
 
 const MEU = 'Meu';
+const LIMITE_REGISTROS = 'Esta conta de teste atingiu o limite de registros. Exclua alguns pelo chat para continuar.';
 const comVirgula = (v) => (v ? v.toFixed(2).replace('.', ',') : '');
 const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
@@ -128,7 +129,7 @@ function Lista({ leitura, onEstado }) {
     });
     if (error) {
       console.error(error);
-      setErro('Não consegui salvar. Confira os itens e tente de novo.');
+      setErro(error.code === '54000' ? LIMITE_REGISTROS : 'Não consegui salvar. Confira os itens e tente de novo.');
       setSalvando(false);
       return;
     }
@@ -223,7 +224,8 @@ function Pagamento({ leitura, onEstado }) {
     if (error) {
       console.error(error);
       // 23505 = valor repetido numa coluna única
-      setErro(error.code === '23505' ? 'Esse comprovante já foi registrado.' : 'Não consegui salvar.');
+      setErro(error.code === '23505' ? 'Esse comprovante já foi registrado.'
+        : error.code === '54000' ? LIMITE_REGISTROS : 'Não consegui salvar.');
       setSalvando(false);
       return;
     }

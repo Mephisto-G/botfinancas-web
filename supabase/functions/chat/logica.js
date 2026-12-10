@@ -165,7 +165,7 @@ const textoCurto = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().sli
 
 export function validarLeitura(lido) {
   if (lido?.tipo === 'lista' && Array.isArray(lido.itens)) {
-    const itens = lido.itens.slice(0, 100).map((i) => {
+    const itens = lido.itens.slice(0, 30).map((i) => {
       const total = Math.trunc(Number(i?.total)) || 1;
       const atual = Math.trunc(Number(i?.atual)) || 1;
       return {
