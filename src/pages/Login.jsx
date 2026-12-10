@@ -7,6 +7,19 @@ export default function Login() {
   const [aviso, setAviso] = useState('');
   const [carregando, setCarregando] = useState(false);
 
+  const teste = {
+    email: import.meta.env.VITE_TESTE_EMAIL,
+    senha: import.meta.env.VITE_TESTE_SENHA,
+  };
+
+  async function entrarComoTeste() {
+    setCarregando(true);
+    setAviso('');
+    const { error } = await supabase.auth.signInWithPassword({ email: teste.email, password: teste.senha });
+    if (error) setAviso('A conta de teste não está disponível no momento.');
+    setCarregando(false);
+  }
+
   async function enviar(e) {
     e.preventDefault();
     const criar = e.nativeEvent.submitter?.value === 'criar';
@@ -31,6 +44,14 @@ export default function Login() {
           value={senha} onChange={(e) => setSenha(e.target.value)} />
         <button className="botao" value="entrar" disabled={carregando}>Entrar</button>
         <button className="botao secundario" value="criar" disabled={carregando}>Criar conta</button>
+        {teste.email && teste.senha && (
+          <>
+            <button type="button" className="botao secundario" disabled={carregando} onClick={entrarComoTeste}>
+              Testar o app
+            </button>
+            <small>Conta de demonstração compartilhada, com limite de mensagens por hora.</small>
+          </>
+        )}
       </form>
       {aviso && <p role="alert">{aviso}</p>}
     </main>

@@ -168,6 +168,18 @@ Deno.serve(async (req) => {
     const { data: { user } } = await supabase.auth.getUser(autorizacao.replace('Bearer ', ''));
     if (!user) return responder({ erro: 'Faça login novamente.' }, 401);
 
+    // contas com limite (como a de teste) só passam se ainda houver mensagens na hora
+    const { data: uso, error: erroUso } = await supabase.rpc('registrar_uso');
+    if (erroUso) throw erroUso;
+    if (!uso.permitido) {
+      const hora = new Date(uso.libera_em).toLocaleTimeString('pt-BR', {
+        timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit',
+      });
+      return responder({
+        resposta: `Limite de ${uso.maximo} mensagens por hora atingido nesta conta de teste. Tente novamente às ${hora}.`,
+      });
+    }
+
     const { texto, audio, imagem } = await req.json();
 
     if (imagem) {
