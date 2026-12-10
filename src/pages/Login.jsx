@@ -49,7 +49,7 @@ export default function Login() {
             <button type="button" className="botao secundario" disabled={carregando} onClick={entrarComoTeste}>
               Testar o app
             </button>
-            <small>Conta de demonstração compartilhada, com limite de mensagens por hora.</small>
+            <small>Conta de demonstração compartilhada, com limite de mensagens por hora..</small>
           </>
         )}
       </form>
